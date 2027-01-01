@@ -30,23 +30,12 @@ The first build takes several minutes per driver. Do not run two builds in the s
 
 ## Trying a build without installing it
 
-```powershell
-& "$P\run_app.ps1" -Work $W -Program C:\path\to\program.exe
-```
-
-## Tests
+The Vulkan loader takes the driver from this variable, for programs started from the same window only:
 
 ```powershell
-& "$P\build_tests.ps1" -Work $W
-$M = "$W\apr-build\mesa\apr_v3dv_icd.json"
-& "$W\apr-build\tests\hw_clear.exe"
-& "$W\apr-build\tests\vk_features.exe" --apr-manifest $M
-& "$W\apr-build\tests\vk_minecraft.exe" --apr-manifest $M
-& "$W\apr-build\tests\triangle.exe" --apr-manifest $M       # in an empty directory
+$env:VK_DRIVER_FILES = "$W\apr-build\mesa\apr_v3dv_icd.json"      # x64 programs: mesa-x64\apr_v3dv_x64_icd.json
+& C:\path\to\program.exe
 ```
-
-The tests draw on the GPU, read the result back and compare it with values computed on the CPU. They fail if Direct3D or a
-software renderer is loaded in the process.
 
 ## Useful environment variables
 

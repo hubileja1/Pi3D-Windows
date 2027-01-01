@@ -68,7 +68,7 @@ the CPU when they are uploaded).
 - No tessellation, so many large PC games and DXVK do not work. No OpenGL 4.x.
 - Frames are shown through GDI, which costs a few milliseconds per frame. No HDR, no MAILBOX present mode.
 - `vc7km.sys` 0.4.5.0 does not free all of its page-table memory when a program ends. After roughly 40 starts of a large game
-  every new 3D program fails until Windows is restarted. `kmd_map_check.ps1` shows how full it is.
+  every new 3D program fails until Windows is restarted.
 - Uninstalling has been checked only as a dry run, and installing RasPutWin's Direct3D 11 part or turning on test mode has not been
   tried on a real computer without them.
 - Few programs have been tried. Long sessions and running out of GPU memory are untested.

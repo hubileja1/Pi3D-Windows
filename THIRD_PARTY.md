@@ -2,8 +2,7 @@
 
 ## In this repository
 
-- `vc7_abi_min.h` is a subset of RasPutWin's `drivers/vc7km/vc7_abi.h`, and the control-list bytes in `hw_clear.c` follow
-  RasPutWin's `tools/windows/vc7_m2_test.c`. Copyright (c) 2026, RasPutWin Project. BSD-2-Clause-Patent, see
+- `vc7_abi_min.h` is a subset of RasPutWin's `drivers/vc7km/vc7_abi.h`. Copyright (c) 2026, RasPutWin Project. BSD-2-Clause-Patent, see
   [licenses/RasPutWin-LICENSE.txt](licenses/RasPutWin-LICENSE.txt).
 - `mesa_patches.py` and `gl/gl_patches.py` quote short pieces of Mesa 26.3.2 to say where a change goes. Mesa is mostly under
   the MIT license, see [licenses/Mesa-license.rst](licenses/Mesa-license.rst) and [licenses/Mesa-MIT.txt](licenses/Mesa-MIT.txt).
