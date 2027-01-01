@@ -1,0 +1,49 @@
+; Pi3D OpenGL for Raspberry Pi 5 (VideoCore VII), an extension of the RasPutWin
+; display driver. Adds user-mode drivers to the existing device. Contains no kernel driver, replaces no
+; RasPutWin file and leaves its version as it is. SPDX-License-Identifier: MIT
+
+[Version]
+Signature   = "$Windows NT$"
+Class       = Extension
+ClassGuid   = {e2f84ce7-8efa-411c-aa69-97454ca4cb57}
+ExtensionId = {c1f7a0e4-93b2-4d58-8a6e-70d5b3f21c94}
+Provider    = %Provider%
+CatalogFile = aprgl.cat
+DriverVer   = 01/01/2027,26.3.2.4
+PnpLockdown = 1
+
+[Manufacturer]
+%Provider% = Standard,NTARM64.10.0...26100
+
+[Standard.NTARM64.10.0...26100]
+%Desc% = AprGl_Install, ACPI\VEN_BRCM&DEV_2720
+
+; Reboot: Windows uses the new settings after a restart instead of restarting the display now.
+[AprGl_Install.NTARM64]
+CopyFiles = AprGl_Files
+AddReg    = AprGl_Reg
+Reboot
+
+[DestinationDirs]
+AprGl_Files = 13
+
+[AprGl_Files]
+libgallium_wgl.dll
+
+[SourceDisksNames]
+1 = %Disk%
+
+[SourceDisksFiles]
+libgallium_wgl.dll    = 1
+
+[AprGl_Reg]
+; Windows' own opengl32.dll loads this one. ARM64 programs only: there is a single value for
+; 64-bit programs, and an x64 process cannot load an ARM64 library.
+HKR,, OpenGLDriverName, 0x00010000, %13%\libgallium_wgl.dll
+HKR,, OpenGLVersion,    0x00010001, 1
+HKR,, OpenGLFlags,      0x00010001, 3
+
+[Strings]
+Provider = "HubiL"
+Desc     = "Pi3D OpenGL for VideoCore VII"
+Disk     = "Pi3D driver files"

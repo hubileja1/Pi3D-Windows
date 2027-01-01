@@ -1,0 +1,53 @@
+; Pi3D Vulkan for Raspberry Pi 5 (VideoCore VII), an extension of the RasPutWin
+; display driver. Adds user-mode drivers to the existing device. Contains no kernel driver, replaces no
+; RasPutWin file and leaves its version as it is. SPDX-License-Identifier: MIT
+
+[Version]
+Signature   = "$Windows NT$"
+Class       = Extension
+ClassGuid   = {e2f84ce7-8efa-411c-aa69-97454ca4cb57}
+ExtensionId = {5b0d9c52-6f0e-4c1b-9a53-2f8c7e1d4a67}
+Provider    = %Provider%
+CatalogFile = aprvk.cat
+DriverVer   = 01/01/2027,26.3.2.4
+PnpLockdown = 1
+
+[Manufacturer]
+%Provider% = Standard,NTARM64.10.0...26100
+
+[Standard.NTARM64.10.0...26100]
+%Desc% = AprVk_Install, ACPI\VEN_BRCM&DEV_2720
+
+; Reboot: Windows uses the new settings after a restart instead of restarting the display now.
+[AprVk_Install.NTARM64]
+CopyFiles = AprVk_Files
+AddReg    = AprVk_Reg
+Reboot
+
+[DestinationDirs]
+AprVk_Files = 13
+
+[AprVk_Files]
+apr_v3dv.dll
+apr_v3dv_icd.json
+apr_v3dv_x64.dll
+apr_v3dv_x64_icd.json
+
+[SourceDisksNames]
+1 = %Disk%
+
+[SourceDisksFiles]
+apr_v3dv.dll          = 1
+apr_v3dv_icd.json     = 1
+apr_v3dv_x64.dll      = 1
+apr_v3dv_x64_icd.json = 1
+
+; The Vulkan loader reads this value from the display adapter. It skips the library that does
+; not fit the process.
+[AprVk_Reg]
+HKR,, VulkanDriverName, 0x00010000, %13%\apr_v3dv_icd.json, %13%\apr_v3dv_x64_icd.json
+
+[Strings]
+Provider = "HubiL"
+Desc     = "Pi3D Vulkan for VideoCore VII"
+Disk     = "Pi3D driver files"
