@@ -1,7 +1,7 @@
 # Builds apr-build\installer\Pi3DSetup.exe. Changes nothing in Windows, needs no administrator rights.
 # Uses ..\package (INF files, catalogs), the drivers from build_v3dv.py and gl\build_gl.py, and
 # RasPutWin's unmodified signed package as Windows keeps it on this computer.
-param([Parameter(Mandatory)][string]$Work, [string]$Version = '26.3.2.4', [string]$Icon = "$PSScriptRoot\icons\icon_6A1.ico")
+param([Parameter(Mandatory)][string]$Work, [string]$Version = '26.3.2.5', [string]$Icon = "$PSScriptRoot\icons\icon_6A1.ico")
 $ErrorActionPreference = 'Stop'
 $zig = "$Work\zig-aarch64-windows-0.14.1\zig.exe"
 $env:ZIG_GLOBAL_CACHE_DIR = "$Work\zigcache"; $env:ZIG_LOCAL_CACHE_DIR = "$Work\ziglocal"

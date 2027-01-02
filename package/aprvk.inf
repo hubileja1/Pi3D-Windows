@@ -9,7 +9,7 @@ ClassGuid   = {e2f84ce7-8efa-411c-aa69-97454ca4cb57}
 ExtensionId = {5b0d9c52-6f0e-4c1b-9a53-2f8c7e1d4a67}
 Provider    = %Provider%
 CatalogFile = aprvk.cat
-DriverVer   = 01/01/2027,26.3.2.4
+DriverVer   = 01/02/2027,26.3.2.5
 PnpLockdown = 1
 
 [Manufacturer]

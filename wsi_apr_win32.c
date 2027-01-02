@@ -15,6 +15,7 @@
 #include "vk_util.h"
 #include "wsi_common_entrypoints.h"
 #include "wsi_common_private.h"
+#include "apr_taskbar.h"
 
 /* apr_drm.c. The presentation buffer is CPU-cached and the GPU does not snoop. */
 int apr_cpu_cache_sync(void *p, uint64_t size);
@@ -43,6 +44,8 @@ struct apr_chain {
    bool has_thread, quit;
    struct u_cnd_monotonic work;
    uint32_t *queue, queue_head, queue_len;   /* ring of image_count entries */
+   ULONGLONG whole;                          /* when all of the window was last drawn */
+   bool skipped;                             /* the last image lacks the part under the taskbar */
    int64_t t_sync, t_gdi, t_flush;           /* ns, logged with APR_DEBUG */
    unsigned shown;
    struct apr_image images[0];
@@ -250,7 +253,7 @@ acquire_next_image(struct wsi_swapchain *base, const VkAcquireNextImageInfoKHR *
 
 /* Runs on the presentation thread, without the mutex. */
 static VkResult
-show_image(struct apr_chain *chain, HDC dc, uint32_t index)
+show_image(struct apr_chain *chain, HDC dc, uint32_t index, bool whole)
 {
    struct apr_image *image = &chain->images[index];
    RECT r;
@@ -275,8 +278,15 @@ show_image(struct apr_chain *chain, HDC dc, uint32_t index)
       if (apr_cpu_cache_sync(image->base.cpu_map, image->base.sizes[0]))
          return VK_ERROR_DEVICE_LOST;
       t1 = os_time_get_nano();
-      if (!SetDIBitsToDevice(dc, 0, 0, chain->extent.width, chain->extent.height, 0, 0, 0,
-                             chain->extent.height, image->base.cpu_map, &bmi, DIB_RGB_COLORS))
+      const ULONGLONG now = GetTickCount64();
+      whole |= now - chain->whole >= APR_WHOLE_MS;
+      chain->skipped = !whole && apr_skip_taskbar(chain->wnd, dc);
+      if (whole)
+         chain->whole = now;
+      const int lines = SetDIBitsToDevice(dc, 0, 0, chain->extent.width, chain->extent.height, 0, 0, 0,
+                             chain->extent.height, image->base.cpu_map, &bmi, DIB_RGB_COLORS);
+      SelectClipRgn(dc, NULL);
+      if (!lines)
          return VK_ERROR_SURFACE_LOST_KHR;
       GdiFlush();
       t2 = os_time_get_nano();
@@ -297,15 +307,36 @@ present_thread(void *arg)
 {
    struct apr_chain *chain = arg;
    HDC dc = GetDC(chain->wnd);                /* must be released by the same thread */
+   uint32_t last = 0;
    mtx_lock(&chain->mutex);
    for (;;) {
-      while (!chain->queue_len && !chain->quit)
-         u_cnd_monotonic_wait(&chain->work, &chain->mutex);
+      while (!chain->queue_len && !chain->quit) {
+         if (!chain->skipped) {
+            u_cnd_monotonic_wait(&chain->work, &chain->mutex);
+            continue;
+         }
+         struct timespec deadline;
+         timespec_from_nsec(&deadline, os_time_get_absolute_timeout(APR_IDLE_MS * 1000000ull));
+         if (u_cnd_monotonic_timedwait(&chain->work, &chain->mutex, &deadline) != thrd_timedout ||
+             chain->queue_len || chain->quit)
+            continue;
+         /* No new frame: complete the last one, unless the program already draws into it. */
+         chain->skipped = false;
+         if (chain->images[last].busy)
+            continue;
+         chain->images[last].busy = true;
+         mtx_unlock(&chain->mutex);
+         show_image(chain, dc, last, true);
+         mtx_lock(&chain->mutex);
+         chain->images[last].busy = false;
+         u_cnd_monotonic_broadcast(&chain->idle);
+      }
       if (!chain->queue_len)
          break;                               /* everything queued has been shown */
       const uint32_t index = chain->queue[chain->queue_head];
       mtx_unlock(&chain->mutex);
-      const VkResult result = show_image(chain, dc, index);
+      const VkResult result = show_image(chain, dc, index, false);
+      last = index;
       mtx_lock(&chain->mutex);
       if (result < 0)
          chain->status = result;

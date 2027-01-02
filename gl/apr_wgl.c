@@ -17,6 +17,7 @@
 #include "v3d_resource.h"
 #include "v3d_screen.h"
 #include "apr_posix.h"
+#include "apr_taskbar.h"
 
 int apr_cpu_cache_sync(void *p, uint64_t size);
 void apr_stat_frame(void);
@@ -47,6 +48,8 @@ struct window {
    struct pipe_resource *buffer[BUFFERS];
    bool busy[BUFFERS];
    unsigned last_use;
+   ULONGLONG whole;          /* when all of it was last drawn */
+   int partial;              /* the buffer shown without the part under the taskbar, or -1 */
 };
 struct job {
    struct window *window;
@@ -60,8 +63,9 @@ static SRWLOCK lock = SRWLOCK_INIT;
 static CONDITION_VARIABLE queued = CONDITION_VARIABLE_INIT, shown = CONDITION_VARIABLE_INIT;
 static bool has_thread;
 
-static void
-show(struct pipe_screen *screen, HWND wnd, struct pipe_resource *buf, struct pipe_fence_handle *fence)
+/* Returns whether the part under the taskbar was left out. */
+static bool
+show(struct pipe_screen *screen, HWND wnd, struct pipe_resource *buf, struct pipe_fence_handle *fence, bool whole)
 {
    if (fence) {
       screen->fence_finish(screen, NULL, fence, OS_TIMEOUT_INFINITE);
@@ -70,14 +74,46 @@ show(struct pipe_screen *screen, HWND wnd, struct pipe_resource *buf, struct pip
    struct v3d_resource *r = v3d_resource(buf);
    HDC dc = GetDC(wnd);
    if (!dc)
-      return;      /* the window is gone */
+      return false;      /* the window is gone */
    const uint8_t *p = (const uint8_t *)r->bo->map + r->slices[0].offset;
    const BITMAPINFO bmi = { .bmiHeader = { .biSize = sizeof(BITMAPINFOHEADER), .biWidth = r->slices[0].stride / 4,
       .biHeight = -(LONG)buf->height0, .biPlanes = 1, .biBitCount = 32, .biCompression = BI_RGB } };
+   const bool skipped = !whole && apr_skip_taskbar(wnd, dc);
    if (!apr_cpu_cache_sync(r->bo->map, r->bo->size))
       SetDIBitsToDevice(dc, 0, 0, buf->width0, buf->height0, 0, 0, 0, buf->height0, p, &bmi, DIB_RGB_COLORS);
    GdiFlush();
+   SelectClipRgn(dc, NULL);      /* the program may own this DC */
    ReleaseDC(wnd, dc);
+   return skipped;
+}
+
+/* Called with the lock. Waits for a frame; completes the last ones if none comes. */
+static void
+wait_for_job(void)
+{
+   while (!queue_len) {
+      bool partial = false;
+      for (unsigned i = 0; i < WINDOWS; i++)
+         partial |= windows[i].wnd && windows[i].partial >= 0;
+      if (SleepConditionVariableSRW(&queued, &lock, partial ? APR_IDLE_MS : INFINITE, 0) || queue_len)
+         continue;
+      for (unsigned i = 0; i < WINDOWS; i++) {
+         struct window *w = &windows[i];
+         const int b = w->wnd ? w->partial : -1;
+         if (b < 0)
+            continue;
+         w->partial = -1;
+         if (w->busy[b])      /* the program is drawing the next frame into it */
+            continue;
+         w->busy[b] = true;
+         ReleaseSRWLockExclusive(&lock);
+         show(w->screen, w->wnd, w->buffer[b], NULL, true);
+         AcquireSRWLockExclusive(&lock);
+         w->whole = GetTickCount64();
+         w->busy[b] = false;
+         WakeAllConditionVariable(&shown);
+      }
+   }
 }
 
 static DWORD WINAPI
@@ -85,13 +121,17 @@ present_thread(void *arg)
 {
    AcquireSRWLockExclusive(&lock);
    for (;;) {
-      while (!queue_len)
-         SleepConditionVariableSRW(&queued, &lock, INFINITE, 0);
+      wait_for_job();
       const struct job j = queue[queue_head];
       struct window *w = j.window;
+      const ULONGLONG now = GetTickCount64();
+      const bool whole = now - w->whole >= APR_WHOLE_MS;
       ReleaseSRWLockExclusive(&lock);
-      show(w->screen, w->wnd, w->buffer[j.buffer], j.fence);
+      const bool skipped = show(w->screen, w->wnd, w->buffer[j.buffer], j.fence, whole);
       AcquireSRWLockExclusive(&lock);
+      if (whole)
+         w->whole = now;
+      w->partial = skipped ? (int)j.buffer : -1;
       queue_head = (queue_head + 1) % ARRAY_SIZE(queue);
       queue_len--;
       w->busy[j.buffer] = false;
@@ -131,6 +171,8 @@ get_window(struct pipe_screen *screen, HWND wnd, const struct pipe_resource *lik
       pipe_resource_reference(&w->buffer[i], NULL);
    w->wnd = wnd;
    w->screen = screen;
+   w->whole = 0;
+   w->partial = -1;
    const struct pipe_resource templ = {
       .target = PIPE_TEXTURE_2D, .format = PIPE_FORMAT_B8G8R8A8_UNORM,
       .width0 = like->width0, .height0 = like->height0, .depth0 = 1, .array_size = 1,
@@ -195,7 +237,7 @@ present(struct pipe_screen *screen, struct pipe_context *ctx, struct pipe_resour
       queue[(queue_head + queue_len++) % ARRAY_SIZE(queue)] = (struct job) { w, i, fence };
       WakeConditionVariable(&queued);
    } else {
-      show(screen, wnd, w->buffer[i], fence);
+      show(screen, wnd, w->buffer[i], fence, true);
       w->busy[i] = false;
    }
    ReleaseSRWLockExclusive(&lock);

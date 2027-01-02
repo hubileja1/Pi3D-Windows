@@ -9,7 +9,7 @@ ClassGuid   = {e2f84ce7-8efa-411c-aa69-97454ca4cb57}
 ExtensionId = {c1f7a0e4-93b2-4d58-8a6e-70d5b3f21c94}
 Provider    = %Provider%
 CatalogFile = aprgl.cat
-DriverVer   = 01/01/2027,26.3.2.4
+DriverVer   = 01/02/2027,26.3.2.5
 PnpLockdown = 1
 
 [Manufacturer]
