@@ -56,10 +56,15 @@ There is no need to turn SmartScreen or your antivirus off.
 |---|---|
 | Minecraft Java 26.4.1 (Vulkan renderer) | About 15 to 22 fps in a 1920x1080 window with Sodium, low settings, render distance 3 |
 | Minecraft Java 26.4.1 (OpenGL renderer) | About 17 fps, same picture |
+| SuperTuxKart 1.5 (OpenGL 3.3, native ARM64) | Low settings: about 76 fps at 1280x720 and 48 fps at 1920x1080. Default settings with dynamic lights: 22 to 25 fps at 1280x720. Measured with 4 karts on one track |
 | Blender 5.3, started with `--gpu-backend vulkan` | Solid view and EEVEE draw, but slowly: 5 to 6 full-window redraws per second. The first EEVEE start compiles shaders for one to two minutes. Shadows may be incomplete |
 
 The driver reports Vulkan 1.3. OpenGL is 3.1, or 3.3 in a core profile. BC1 to BC7 textures work (BC4 to BC7 are decoded on
 the CPU when they are uploaded).
+
+![SuperTuxKart](images/supertuxkart.jpg)
+
+*[SuperTuxKart](https://supertuxkart.net) 1.5 on a Raspberry Pi 5, 1920x1080, low settings*
 
 ![Blender](images/blender.png)
 
